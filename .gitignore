@@ -1,0 +1,8 @@
+partner1/cache/
+partner2/models/
+Datasets/
+*.pkl
+*.pth
+__pycache__/
+*.h5ad
+*.csv
