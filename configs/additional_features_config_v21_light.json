@@ -1,0 +1,60 @@
+{
+  "sources": [
+    {
+      "path": "data/raw/train/sector_POI.csv",
+      "mode": "sector_static",
+      "columns": [
+        "number_of_shops",
+        "catering",
+        "retail",
+        "hotel",
+        "transportation_station",
+        "education",
+        "leisure_and_entertainment",
+        "bus_station_cnt",
+        "subway_station_cnt",
+        "surrounding_housing_average_price",
+        "surrounding_shop_average_rent"
+      ],
+      "prefix": "poi",
+      "fillna": 0
+    },
+    {
+      "path": "data/processed/city_search_index_monthly.csv",
+      "mode": "month_static",
+      "columns": ["search_index_total", "search_index_pc", "search_index_mobile"],
+      "prefix": "csi",
+      "fillna": 0
+    },
+    {
+      "path": "data/processed/city_indexes_monthly_prevyear.csv",
+      "mode": "month_static",
+      "prefix": "cidx_prev",
+      "fillna": 0
+    },
+    {
+      "path": "data/raw/train/land_transactions.csv",
+      "mode": "sector_month",
+      "columns": [
+        "num_land_transactions",
+        "transaction_amount"
+      ],
+      "prefix": "land",
+      "lag_months": [1, 3],
+      "rolling_mean_windows": [3],
+      "fillna": 0
+    },
+    {
+      "path": "data/raw/train/land_transactions_nearby_sectors.csv",
+      "mode": "sector_month",
+      "columns": [
+        "num_land_transactions_nearby_sectors",
+        "transaction_amount_nearby_sectors"
+      ],
+      "prefix": "landnb",
+      "lag_months": [1, 3],
+      "rolling_mean_windows": [3],
+      "fillna": 0
+    }
+  ]
+}

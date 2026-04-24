@@ -1,141 +1,48 @@
-# Echoes of Silenced Genes - Project Overview
+# Real Estate Demand Prediction (Kaggle Top 11.3%)
 
-## 📁 Project Structure
+Bu proje, gayrimenkul piyasalarındaki sektör bazlı işlem hacmini tahmin etmek için uçtan uca (end-to-end) bir makine öğrenmesi boru hattı (pipeline) sunar. Yarışmada **777 takım arasından 88. sıraya (%11.3)** yerleşmemi sağlayan süreç, saf model gücünden ziyade verideki anomalileri çözen mimari kararlara dayanmaktadır.
 
-```
-kaggle_v3/
-├── Datasets/
-│   └── echoes-of-silenced-genes/
-│       ├── training_cells.h5ad          # Single-cell data (17,882 cells × 19,226 genes)
-│       ├── training_data_ground_truth_table.csv  # 80 pert × 10,255 genes
-│       ├── training_data_means.csv       # 81 pert × 5,127 genes
-│       ├── pert_ids_val.csv             # 60 validation perturbations
-│       └── sample_submission.csv        # Submission format (120 pert × 5,127 genes)
-├── src/
-│   ├── eda.py                          # Exploratory data analysis
-│   ├── metrics.py                      # WMAE and Wcos implementation
-│   ├── baseline_model.py               # Simple baseline models
-│   └── advanced_model.py               # Advanced models using single-cell data
-├── notebooks/
-│   └── scgpt_finetuning.ipynb          # Colab Pro notebook for scGPT
-├── submissions/
-│   ├── submission_global_baseline.csv
-│   ├── submission_gene_median.csv
-│   ├── submission_ensemble.csv
-│   ├── submission_zero_inflated.csv
-│   └── submission_optimized_ensemble.csv
-└── OverView/
-    └── OverView.md                     # Competition description
-```
+## 📊 Başarı Metrikleri
+*   **Benim Skorum:** 0.39564 (Public LB)
+*   **Birinci Skoru:** 0.52134
+*   **Sıralama:** 88 / 777 (Top 11.3%)
+*   **Fark:** Liderle aramdaki %12'lik makas, kısıtlı donanım kaynaklarıyla (CPU-only) yapılan yoğun öznitelik mühendisliği ve post-process optimizasyonlarıyla daraltılmıştır.
 
-## 🎯 Competition Summary
+## 🧠 Mantık Akışı ve Mühendislik Kararları
 
-**Task:** Predict delta expression (log2 scale) for 60 gene perturbations across 5,127 genes
+### 1. Stratejik İlk Adım: Hurdle Model (Hibrit Yaklaşım)
+Verideki en büyük sorun **Zero-Inflation** (birçok ayda hiç işlem olmaması) idi. Standart regresyon modelleri bu 0'ları tahmin ederken "ortalama" hatasına düşüyordu. Bunu aşmak için sistemi ikiye böldüm:
+*   **Sınıflandırıcı (Classifier):** Önce "Bu ay işlem olacak mı?" sorusuna yanıt arandı. (`src/8a_classification_model.py`)
+*   **Regresör (Regressor):** Sadece işlem olması muhtemel (1 dönen) veriler için hacim tahmini yapıldı.
+*   *Sonuç:* Bu "Hurdle" yaklaşımı (`src/9_combined_hurdle_model.py`), gürültüyü (noise) temizleyerek MAE skorunu doğrudan stabilize etti.
 
-**Evaluation Metrics:**
-1. **WMAE Ratio** - Weighted Mean Absolute Error compared to baseline
-2. **Wcos** - Weighted Cosine Similarity with smoothstep gating
-3. **Final Score** = WMAE Ratio × Wcos
+### 2. Öznitelik Mühendisliği (Feature Engineering)
+Modelin başarısını belirleyen 3 ana sinyal grubu oluşturuldu:
+*   **Makro Göstergeler (Time-Safe):** Gelecek bilgisinin sızmasını (data leakage) önlemek için verilerin "Geçen Yılın Aynı Ayı" (Prev-Year) versiyonları kullanıldı.
+*   **Dijital Ayak İzleri:** Şehir bazlı arama endeksleri (`city_search_index`) ile potansiyel talebin öncü sinyalleri modele eklendi.
+*   **Sektörel POI (Point of Interest):** İlgili sektördeki dükkan sayıları ve rant referansları statik özellikler olarak sisteme beslendi.
 
-## 📊 Key Findings from EDA
+### 3. v1'den v21-Light'a: İteratif Gelişim
+Yarışmanın en öğretici kısmı, v21 versiyonuna kadar süren iterasyonlardı:
+*   **Hata:** v21'de yeni özellikler eklenmesine rağmen skorun düşmesi.
+*   **Teşhis:** Eğitim (Train) ve Test şemalarındaki prefix uyumsuzlukları ve modelin yeni eklenen sütunları "hiç görmemiş" olması (retrain eksikliği).
+*   **Çözüm:** `configs/additional_features_config_v21_light.json` ile şema standartlaştırıldı ve boru hattı (pipeline) yeniden hizalandı.
 
-| Dataset | Shape | Description |
-|---------|-------|-------------|
-| AnnData | 17,882 × 19,226 | Single-cell RNA-seq |
-| Ground Truth | 80 × 10,255 | Training perturbations |
-| Train Means | 81 × 5,127 | Perturbation averages |
-| Sample Sub | 120 × 5,127 | 60 train + 60 val |
+### 4. Post-Process: ZeroGuard & Sektörel Kalibrasyon
+Tahminler üretildikten sonra saf haliyle bırakılmadı:
+*   **ZeroGuard (ZG):** Modelin ürettiği negatif değerler veya mantıksız sıçramalar (spikes) otomatik olarak güvenli banda çekildi.
+*   **Sektörel Ağırlıklandırma:** Ticari ve konut sektörlerinin farklı "drift" oranlarına sahip olduğu fark edilerek, sektör bazlı ince ayar (calibration) uygulandı.
 
-## 🚀 Model Strategies
+## 🛠️ Teknik Yığın (Tech Stack)
+*   **Frameworks:** PyCaret, LightGBM, CatBoost, XGBoost.
+*   **Architecture:** Hybrid Hurdle Model (Classifier + Regressor).
+*   **Configuration:** JSON-based feature and calibration management.
+*   **Tools:** Python, Pandas, Scikit-learn.
 
-### Local (CPU/16GB RAM)
-1. **Global Baseline** - Mean of all training perturbations
-2. **Gene Median** - Per-gene median predictions
-3. **Ensemble** - Weighted combination of strategies
-4. **Zero-Inflated** - Accounts for sparse gene expression
-5. **Optimized Ensemble** - Trimmed mean + variance weighting
+## 📂 Proje Yapısı
+*   `src/`: Temel modelleme ve çıkarım (inference) kodları.
+*   `configs/`: Sektörel kalibrasyon ve öznitelik yapılandırmaları.
+*   `docs/`: Teknik strateji belgeleri ve analiz raporları.
 
-### Colab Pro (A100 GPU)
-1. **scGPT Fine-tuning** - Transfer learning from pre-trained model
-2. **Gene-gene Correlation** - Uses single-cell data structure
-3. **PPI Integration** - Protein-protein interaction networks
-
-## 💻 Usage
-
-### Run EDA
-```bash
-conda activate cell_challenge
-python src/eda.py
-```
-
-### Generate Baseline Submissions
-```bash
-conda activate cell_challenge
-python src/baseline_model.py
-```
-
-### Generate Optimized Ensemble
-```bash
-conda activate cell_challenge
-python -c "
-import pandas as pd
-import numpy as np
-from pathlib import Path
-
-# Load data
-train_means = pd.read_csv('Datasets/echoes-of-silenced-genes/training_data_means.csv')
-sample_sub = pd.read_csv('Datasets/echoes-of-silenced-genes/sample_submission.csv')
-gene_list = [c for c in sample_sub.columns if c != 'pert_id']
-
-# Create optimized ensemble
-mean_pred = train_means[gene_list].mean(axis=0).values
-median_pred = train_means[gene_list].median(axis=0).values
-
-# Trimmed mean
-trim_pred = [np.sort(train_means[g].values)[5:-5].mean() for g in gene_list]
-
-# Variance-weighted ensemble
-gene_std = train_means[gene_list].std(axis=0).values
-weights = 1 - 0.3 * (gene_std / gene_std.max())
-final_pred = (0.4 * mean_pred + 0.3 * median_pred + 0.3 * trim_pred) * weights
-
-# Save
-sample_sub[gene_list] = final_pred
-sample_sub.to_csv('submissions/optimized.csv', index=False)
-"
-```
-
-## 📈 Cross-Validation Results
-
-Using 20 held-out perturbations from training data:
-- **WMAE Ratio**: 1.0000 (baseline = 1.0)
-- **Wcos**: 0.9999
-- **Score**: 0.9999
-
-## 🔄 Next Steps
-
-1. **Feature Engineering**
-   - Add external gene-gene interaction data
-   - Incorporate pathway information (KEGG, Reactome)
-   - Use protein-protein interaction networks
-
-2. **Advanced Models**
-   - Full scGPT fine-tuning on Colab Pro A100
-   - Graph Neural Networks for gene relationships
-   - Multi-task learning across perturbations
-
-3. **Ensemble Strategies**
-   - Combine local and Colab predictions
-   - Weight by gene-level confidence
-   - Use stacking with meta-learner
-
-4. **Validation Strategy**
-   - Implement proper CV that mimics test set
-   - Use time-based split if temporal data exists
-   - Stratify by perturbation type
-
-## 📚 References
-
-- Competition: [Echoes of Silenced Genes](https://kaggle.com/competitions/echoes-of-silenced-genes)
-- scGPT: https://www.nature.com/articles/s41592-024-02198-9
-- Geneformer: https://www.nature.com/articles/s41588-023-01395-5
+---
+*Not: Bu çalışma, yüksek hesaplama gücü (GPU) yerine, verimli öznitelik mühendisliği ve mimari optimizasyonlarla elde edilen bir başarıdır.*
